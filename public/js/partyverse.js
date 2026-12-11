@@ -48,6 +48,7 @@ if (root) {
         word_scramble: 'Vua Tiếng Việt',
         quick_quiz: 'Đố vui tốc độ',
         emoji_guess: 'Giải mã Emoji',
+        spy_game: 'Ai là gián điệp?',
     })[type] ?? 'Mini-game PartyVerse';
 
     function addText(parent, tag, className, value) {
@@ -107,9 +108,14 @@ if (root) {
         } else if (type === 'draw_guess') {
             elements.prompt.textContent = isArtist ? `Từ bí mật: ${state.answer ?? ''}` : 'Họa sĩ đang vẽ…';
             elements.hint.textContent = isArtist ? 'Vẽ gợi ý để cả phòng đoán.' : 'Nhập đáp án bạn nghĩ họa sĩ đang vẽ.';
+        } else if (type === 'spy_game') {
+            elements.prompt.textContent = state.my_word ? `Từ của bạn: ${state.my_word}` : 'Bạn đã bị loại khỏi vòng này.';
+            elements.hint.textContent = state.is_spy
+                ? 'Bạn là gián điệp. Hãy đưa gợi ý như thể bạn biết từ chung.'
+                : 'Hãy mô tả từ của bạn mà không nói thẳng từ đó.';
         } else {
             elements.prompt.textContent = state.scrambled ?? 'Chờ chủ phòng bắt đầu';
-            elements.hint.textContent = 'Sắp xếp các chữ cái để tạo thành một cụm từ.';
+            elements.hint.textContent = 'Đoán từ quen thuộc. Chữ cái đầu đã được giữ đúng vị trí.';
         }
     }
 
@@ -187,8 +193,12 @@ if (root) {
         const type = room.game_type;
         const status = room.status;
         const artist = type === 'draw_guess' && state.artist_id === participant.user_id;
+        const spyGame = type === 'spy_game';
         const activePlayer = data.players.find((player) => player.id === room.active_player_id);
         const isActivePlayer = room.active_player_id === participant.user_id;
+        const spyClueTurn = spyGame && state.phase === 'clue' && isActivePlayer;
+        const spyVoteTurn = spyGame && state.phase === 'vote' && !state.my_voted;
+        elements.chat?.classList.toggle('chat-messages-expanded', spyGame && state.phase === 'vote');
         const turnBased = type === 'word_chain';
         const customQuickQuiz = type === 'quick_quiz' && state.custom_answer === true;
         const posingTrueFalse = type === 'true_false' && state.phase === 'pose';
@@ -201,7 +211,16 @@ if (root) {
             || (state.guessed ?? []).includes(participant.user_id);
 
         elements.choices.classList.toggle('quiz-choice-buttons', type === 'quick_quiz');
-        if (['true_false', 'quick_quiz'].includes(type)) {
+        if (spyGame) {
+            elements.choices.replaceChildren();
+            if (state.phase === 'vote') {
+                data.players.filter((player) => !player.eliminated && player.id !== participant.user_id).forEach((player) => {
+                    const button = addText(elements.choices, 'button', 'button button-outline quiz-choice', `Bỏ phiếu: ${player.name}`);
+                    button.type = 'button';
+                    button.dataset.vote = String(player.id);
+                });
+            }
+        } else if (['true_false', 'quick_quiz'].includes(type)) {
             elements.choices.replaceChildren();
             const options = type === 'true_false'
                 ? [{ label: 'THẬT', value: 'true' }, { label: 'GIẢ', value: 'false' }]
@@ -231,7 +250,9 @@ if (root) {
         elements.timer.parentElement.hidden = status !== 'playing';
 
         if (status === 'waiting') {
-            elements.message.textContent = room.is_host ? 'Bạn là chủ phòng. Bắt đầu khi có ít nhất hai người chơi.' : 'Chờ chủ phòng bắt đầu ván chơi.';
+            elements.message.textContent = room.is_host
+                ? (spyGame ? 'Trò này cần ít nhất ba người. Mời thêm bạn rồi bắt đầu nhé.' : 'Bạn là chủ phòng. Bắt đầu khi có ít nhất hai người chơi.')
+                : 'Chờ chủ phòng bắt đầu ván chơi.';
             elements.prompt.textContent = 'Chờ chủ phòng bắt đầu';
             elements.hint.textContent = 'Chia sẻ mã phòng để bạn bè cùng tham gia.';
         } else if (status === 'playing' || status === 'paused') {
@@ -256,15 +277,33 @@ if (root) {
                 elements.message.textContent = 'Cả phòng cùng trả lời mệnh đề này.';
             } else if (type === 'draw_guess' && artist) {
                 elements.message.textContent = 'Bạn đang vẽ; những người còn lại cùng đoán.';
+            } else if (spyGame) {
+                if (participant.eliminated) {
+                    elements.message.textContent = 'Bạn đã bị loại. Hãy theo dõi và cổ vũ những người còn lại.';
+                } else if (state.phase === 'clue' && isActivePlayer) {
+                    elements.message.textContent = `Đến lượt bạn đưa gợi ý (${state.clues_count}/${state.alive_count}).`;
+                } else if (state.phase === 'clue' || state.phase === 'clue_transition') {
+                    elements.message.textContent = `Đang chờ ${activePlayer?.name ?? 'người chơi tiếp theo'} đưa gợi ý.`;
+                } else if (state.phase === 'vote') {
+                    elements.message.textContent = state.my_voted
+                        ? `Đã ghi nhận lá phiếu. Đang chờ mọi người (${state.votes_count}/${state.alive_count}).`
+                        : `Thảo luận rồi chọn một người bị nghi là gián điệp (${state.votes_count}/${state.alive_count} đã bỏ phiếu).`;
+                }
             } else {
                 elements.message.textContent = turnBased
                     ? 'Đến lượt bạn! Hoàn thành thử thách trước khi hết giờ.'
                     : 'Cả phòng cùng trả lời trước khi đồng hồ về 0.';
             }
             elements.promptForm.hidden = status !== 'playing' || !posingTrueFalse || !isActivePlayer || participant.eliminated;
-            elements.answerInput.placeholder = customQuickQuiz ? 'Nhập đáp án của bạn' : 'Nhập câu trả lời';
-            elements.answerForm.hidden = status !== 'playing' || type === 'true_false' || (type === 'quick_quiz' && !customQuickQuiz) || (type === 'draw_guess' && artist) || (turnBased && !isActivePlayer) || answered || participant.eliminated;
-            elements.choices.hidden = status !== 'playing' || !['true_false', 'quick_quiz'].includes(type) || (type === 'true_false' && (state.phase !== 'answer' || isTrueFalseAuthor)) || (type === 'quick_quiz' && customQuickQuiz) || (turnBased && !isActivePlayer) || answered || participant.eliminated;
+            elements.answerInput.placeholder = spyGame ? 'Viết gợi ý ngắn, không nói thẳng từ' : (customQuickQuiz ? 'Nhập đáp án của bạn' : 'Nhập câu trả lời');
+            const answerButton = elements.answerForm.querySelector('button');
+            if (answerButton) answerButton.textContent = spyGame ? 'Gửi gợi ý' : 'Gửi đáp án';
+            elements.answerForm.hidden = status !== 'playing' || (spyGame
+                ? !spyClueTurn || state.my_clue_submitted || participant.eliminated
+                : type === 'true_false' || (type === 'quick_quiz' && !customQuickQuiz) || (type === 'draw_guess' && artist) || (turnBased && !isActivePlayer) || answered || participant.eliminated);
+            elements.choices.hidden = status !== 'playing' || (spyGame
+                ? !spyVoteTurn || participant.eliminated
+                : !['true_false', 'quick_quiz'].includes(type) || (type === 'true_false' && (state.phase !== 'answer' || isTrueFalseAuthor)) || (type === 'quick_quiz' && customQuickQuiz) || (turnBased && !isActivePlayer) || answered || participant.eliminated);
             elements.artistTools.hidden = status !== 'playing' || type !== 'draw_guess' || !artist;
             elements.canvasViewer.hidden = type !== 'draw_guess' || artist;
             if (type === 'draw_guess') {
@@ -285,14 +324,35 @@ if (root) {
                 ? `Ván đấu đã kết thúc${hasAnswer ? ` · Đáp án: ${answerLabel}` : ''}`
                 : (hasAnswer ? `Đáp án: ${answerLabel}` : 'Kết quả vòng chơi');
             if (status === 'finished') {
-                elements.hint.textContent = 'Điểm đã được cộng vào hồ sơ của người chơi.';
-                elements.message.textContent = state.my_feedback?.message ?? 'Cảm ơn mọi người đã cùng chơi!';
+                if (spyGame && state.spy_result) {
+                    const spyResult = state.spy_result;
+                    elements.prompt.textContent = `Đã hoàn thành ${spyResult.rounds_played} vòng!`;
+                    elements.hint.textContent = `Gián điệp vòng cuối: ${spyResult.spy_name} · Từ chung: ${spyResult.common_word} · Từ gián điệp: ${spyResult.spy_word}`;
+                    elements.message.textContent = `Người có tổng điểm cao nhất: ${spyResult.winner_name ?? 'Chưa xác định'}.`;
+                } else {
+                    elements.hint.textContent = 'Điểm đã được cộng vào hồ sơ của người chơi.';
+                    elements.message.textContent = state.my_feedback?.message ?? 'Cảm ơn mọi người đã cùng chơi!';
+                }
             } else {
                 const seconds = Math.max(0, Math.ceil((Date.parse(state.next_round_at) - Date.now()) / 1000));
-                elements.hint.textContent = 'Lượt tiếp theo tự chuyển sang người chơi kế tiếp.';
-                elements.message.textContent = state.my_feedback
-                    ? `${state.my_feedback.message} Thử thách tiếp theo bắt đầu sau ${seconds} giây.`
-                    : `Thử thách tiếp theo tự bắt đầu sau ${seconds} giây.`;
+                if (spyGame) {
+                    const eliminated = data.players.find((player) => player.id === state.cycle_result?.eliminated_id);
+                    const cycleResult = state.cycle_result;
+                    elements.prompt.textContent = eliminated ? `${eliminated.name} đã bị loại.` : 'Phiếu hòa, chưa có ai bị loại.';
+                    elements.hint.textContent = cycleResult?.winning_side === 'players'
+                        ? `Đã tìm ra gián điệp ${cycleResult.spy_name}. Cả nhóm được 100 điểm mỗi người.`
+                        : (cycleResult?.winning_side === 'spy'
+                            ? `Gián điệp ${cycleResult.spy_name} thắng vòng này và được 200 điểm.`
+                            : 'Phiếu hòa, vòng này không có điểm thưởng.');
+                    elements.message.textContent = state.my_feedback
+                        ? `${state.my_feedback.message} Vòng tiếp theo sau ${seconds} giây.`
+                        : `Vòng tiếp theo sau ${seconds} giây.`;
+                } else {
+                    elements.hint.textContent = 'Lượt tiếp theo tự chuyển sang người chơi kế tiếp.';
+                    elements.message.textContent = state.my_feedback
+                        ? `${state.my_feedback.message} Thử thách tiếp theo bắt đầu sau ${seconds} giây.`
+                        : `Thử thách tiếp theo tự bắt đầu sau ${seconds} giây.`;
+                }
             }
         }
 
@@ -348,7 +408,9 @@ if (root) {
         event.preventDefault();
         const answer = elements.answerInput.value.trim();
         if (!answer) return;
-        send({ action: 'answer', answer });
+        send(latest?.room.game_type === 'spy_game'
+            ? { action: 'clue', clue: answer }
+            : { action: 'answer', answer });
         elements.answerInput.value = '';
     });
     elements.promptForm?.addEventListener('submit', (event) => {
@@ -359,6 +421,11 @@ if (root) {
         elements.promptInput.value = '';
     });
     elements.choices?.addEventListener('click', (event) => {
+        const voteButton = event.target.closest('button[data-vote]');
+        if (voteButton && elements.choices.contains(voteButton)) {
+            send({ action: 'vote', target_id: Number(voteButton.dataset.vote) });
+            return;
+        }
         const button = event.target.closest('button[data-answer]');
         if (button && elements.choices.contains(button)) {
             send({ action: 'answer', answer: button.dataset.answer });

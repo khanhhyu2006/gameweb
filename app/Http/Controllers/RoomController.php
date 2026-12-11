@@ -41,6 +41,7 @@ class RoomController extends Controller
                     'turn_seconds' => (int) $data['turn_seconds'],
                     'rounds' => (int) $data['rounds'],
                     'custom_questions' => $customQuestions,
+                    'question_history_owner_id' => $request->user()->id,
                 ],
                 'last_activity_at' => now(),
             ]);
@@ -77,7 +78,7 @@ class RoomController extends Controller
         ]);
     }
 
-    public function update(Request $request, Room $room, RoomQuestionImporter $questionImporter): RedirectResponse
+    public function update(Request $request, Room $room, RoomQuestionImporter $questionImporter, GameService $games): RedirectResponse
     {
         abort_unless($room->host_id === $request->user()->id && in_array($room->status, ['waiting', 'round_summary', 'finished'], true), 403);
         $isRematch = $room->status === 'finished';
@@ -96,7 +97,13 @@ class RoomController extends Controller
             'turn_seconds' => (int) $data['turn_seconds'],
             'rounds' => (int) $data['rounds'],
             'custom_questions' => $customQuestions,
+            'question_history_owner_id' => $room->settings['question_history_owner_id'] ?? $room->host_id,
         ];
+
+        if ($isRematch) {
+            $games->preserveLastQuestion($room);
+        }
+
         $room->update([
             'name' => $data['name'], 'game_type' => $data['game_type'],
             'is_private' => $request->boolean('is_private'),

@@ -10,7 +10,7 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 .transfer-form{display:grid;gap:8px;margin-top:16px;padding-top:13px;border-top:1px solid var(--line)}.transfer-form label{display:grid;gap:6px;color:var(--muted);font-size:10px;font-weight:800}.transfer-form .input{min-height:36px}
 .kick-player{padding:4px 0;border:0;background:transparent;color:#a7b3c4;font-size:8px;font-weight:900}.kick-player:hover{color:#ffaaa2}
-.lobby-game-picker{padding-top:0;padding-bottom:23px}.lobby-game-grid .game-card{min-height:195px}.lobby-game-grid .card-link{width:100%;justify-content:space-between}
+.lobby-game-picker{padding-top:0;padding-bottom:23px}.lobby-game-grid .game-card{min-height:195px}.lobby-game-grid .game-card:focus-visible{outline:2px solid var(--green-bright);outline-offset:3px}.lobby-game-grid .card-link{width:100%;justify-content:space-between}
 .game-lobby-hero{padding-top:43px;padding-bottom:25px}.game-lobby-hero>.back-link{margin-bottom:20px}.game-lobby-title{display:flex;align-items:center;gap:17px}.game-lobby-title>.game-index{width:60px;height:60px;border-radius:18px;font-size:25px}.game-lobby-title h1{margin:4px 0;font:600 42px/1.05 var(--font-heading)}.game-lobby-title p{margin:0;color:var(--muted);font-size:14px}.game-lobby-layout{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:27px;padding-bottom:86px}
 .choice-buttons.quiz-choice-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.quiz-choice{min-height:52px}.player-list{max-height:360px;overflow-y:auto;padding-right:5px}
 .prompt-form{flex-wrap:wrap}.prompt-form input.input{min-width:min(100%,220px);flex:2}.prompt-form select.input{width:auto;min-width:150px;flex:1}
@@ -116,3 +116,5 @@
 .question-builder-fields textarea.input{min-height:110px;resize:vertical;line-height:1.5}
 .question-builder-fields input[type=file]{min-width:0;padding:8px;font-size:10px}
 .question-builder-fields .muted-copy{font-size:10px;line-height:1.5}
+.chat-messages-expanded{height:320px}
+@media(max-width:760px){.chat-messages-expanded{height:250px}}

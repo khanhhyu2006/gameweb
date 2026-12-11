@@ -20,8 +20,9 @@ class GameController extends Controller
     {
         abort_unless($room->participants()->where('user_id', $request->user()->id)->exists(), 403);
         $data = $request->validate([
-            'action' => ['nullable', 'in:answer,pose,stroke,chat'], 'answer' => ['nullable', 'string', 'max:100'],
+            'action' => ['nullable', 'in:answer,pose,stroke,chat,clue,vote'], 'answer' => ['nullable', 'string', 'max:100'],
             'statement' => ['nullable', 'string', 'max:180'], 'message' => ['nullable', 'string', 'max:180'],
+            'clue' => ['nullable', 'string', 'max:120'], 'target_id' => ['nullable', 'integer'],
             'strokes' => ['nullable', 'array', 'max:120'],
         ]);
         $games->act($room, $request->user(), $data);

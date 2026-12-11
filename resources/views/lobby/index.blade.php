@@ -6,12 +6,12 @@
     <div class="section-heading compact-heading"><div><span class="eyebrow">CHỌN CÁCH VUI HÔM NAY</span><h2 id="game-picker-title">Bạn muốn chơi game nào?</h2></div></div>
     <div class="game-grid lobby-game-grid">
         @foreach ($games as $key => $game)
-            <article class="game-card game-card-{{ $loop->iteration }}">
+            <a class="game-card game-card-{{ $loop->iteration }}" href="{{ route('lobby.game', $key) }}" aria-label="Chọn game {{ $game['name'] }}">
                 <span class="game-index">{{ $game['icon'] }}</span>
                 <h3>{{ $game['name'] }}</h3>
                 <p>{{ $game['description'] }}</p>
-                <a class="card-link" href="{{ route('lobby.game', $key) }}">Chọn game này <span>→</span></a>
-            </article>
+                <span class="card-link">Chọn game này <span>→</span></span>
+            </a>
         @endforeach
     </div>
 </section>
